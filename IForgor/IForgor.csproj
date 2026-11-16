@@ -21,6 +21,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Reference Include="UnityEngine.UIModule" HintPath="$(GameDirectory)\Beat Saber_Data\Managed\UnityEngine.UIModule.dll" Private="false" />
         <Reference Include="0Harmony" HintPath="$(GameDirectory)\Libs\0Harmony.dll" Private="false" />
     <Reference Include="netstandard" HintPath="$(GameDirectory)\Beat Saber_Data\Managed\netstandard.dll" Private="false" />
         <Reference Include="UnityEngine.CoreModule">
