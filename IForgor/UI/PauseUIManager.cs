@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using HMUI;
+using Legato.Presentation;
 using IForgor.Recorders;
 using IPA.Utilities;
 using UnityEngine;
@@ -53,18 +54,17 @@ namespace IForgor.UI
 					DisablePanel("IForgor panel dependencies are unavailable");
 					return;
 				}
-				var pauseMenu = _pauseController.GetField<PauseMenuManager, PauseController>("_pauseMenuManager");
+				var pauseMenu = PauseMenuLayout.GetManager(_pauseController);
 				if (pauseMenu == null) {
 					DisablePanel("the current PauseController has no PauseMenuManager");
 					return;
 				}
-				_pauseCanvasTransform = pauseMenu.transform.Find("Wrapper/MenuWrapper/Canvas");
+				_pauseCanvasTransform = PauseMenuLayout.FindCanvas(pauseMenu);
 				if (_pauseCanvasTransform == null) {
 					DisablePanel("the pause menu is missing Wrapper/MenuWrapper/Canvas");
 					return;
 				}
-				var nativeBackground = _pauseCanvasTransform.Find("MainBar/LevelBarSimple/BG");
-				var nativeImage = nativeBackground != null ? nativeBackground.GetComponent<ImageView>() : null;
+				var nativeImage = PauseMenuLayout.FindBackground(_pauseCanvasTransform);
 				if (nativeImage == null || nativeImage.sprite == null) {
 					DisablePanel("the pause menu is missing Canvas/MainBar/LevelBarSimple/BG or its ImageView sprite");
 					return;
