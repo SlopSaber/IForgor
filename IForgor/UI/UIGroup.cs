@@ -2,6 +2,12 @@
 using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
+#if LEGATO_BEFORE_MULTIPLAYER
+#nullable enable annotations
+using PauseImage = UnityEngine.UI.Image;
+#else
+using PauseImage = HMUI.ImageView;
+#endif
 
 namespace IForgor.UI
 {
@@ -9,11 +15,11 @@ namespace IForgor.UI
 	{
 		private AssetLoader _assetLoader;
 
-		public ImageView bloqImage;
-		public ImageView directionImage;
-		public ImageView cutAngleImage;
-		public ImageView saberBgImage;
-		public ImageView saberFgImage;
+		public PauseImage bloqImage;
+		public PauseImage directionImage;
+		public PauseImage cutAngleImage;
+		public PauseImage saberBgImage;
+		public PauseImage saberFgImage;
 		public NoteData noteData = null;
 		public NoteCutInfo? noteCutInfo;
 		public Color noteColor;
@@ -26,8 +32,7 @@ namespace IForgor.UI
 		}
 
 		public void Initialize() {
-			bloqImage = new GameObject("IFBloqImage").AddComponent<ImageView>();
-			bloqImage.transform.SetParent(transform, false);
+			bloqImage = CreateImage("IFBloqImage", transform);
 			bloqImage.rectTransform.localScale = Vector3.one * 0.075f;
 			bloqImage.rectTransform.localPosition = Vector3.zero;
 			bloqImage.sprite = _assetLoader.spr_bloq;
@@ -38,8 +43,7 @@ namespace IForgor.UI
 			//bloqImage.SetVerticesDirty();
 			// Skew cringe? ^^
 
-			directionImage = new GameObject("IFDirectionImage").AddComponent<ImageView>();
-			directionImage.transform.SetParent(bloqImage.transform, false);
+			directionImage = CreateImage("IFDirectionImage", bloqImage.transform);
 			directionImage.rectTransform.localScale = Vector3.one;
 			directionImage.rectTransform.localPosition = Vector3.zero;
 			directionImage.sprite = _assetLoader.spr_dot;
@@ -47,8 +51,7 @@ namespace IForgor.UI
 			directionImage.color = Color.white;
 			directionImage.material = _assetLoader.mat_UINoGlow;
 
-			cutAngleImage = new GameObject("IFCutAngleImage").AddComponent<ImageView>();
-			cutAngleImage.transform.SetParent(bloqImage.transform, false);
+			cutAngleImage = CreateImage("IFCutAngleImage", bloqImage.transform);
 			cutAngleImage.rectTransform.localScale = Vector3.one * 1.2f;
 			cutAngleImage.rectTransform.localPosition = Vector3.zero;
 			cutAngleImage.sprite = _assetLoader.spr_cut_arrow;
@@ -57,8 +60,7 @@ namespace IForgor.UI
 			cutAngleImage.material = _assetLoader.mat_UINoGlow;
 			cutAngleImage.enabled = false;
 
-			saberBgImage = new GameObject("IFSaberBGImage").AddComponent<ImageView>();
-			saberBgImage.transform.SetParent(transform, false);
+			saberBgImage = CreateImage("IFSaberBGImage", transform);
 			saberBgImage.rectTransform.localScale = Vector3.one * 0.075f;
 			saberBgImage.rectTransform.localPosition = new Vector3(0.0f, 10.0f, 0.0f);
 			saberBgImage.sprite = _assetLoader.spr_saber_bg;
@@ -66,14 +68,20 @@ namespace IForgor.UI
 			saberBgImage.color = Color.white;
 			saberBgImage.material = _assetLoader.mat_UINoGlow;
 
-			saberFgImage = new GameObject("IFSaberFGImage").AddComponent<ImageView>();
-			saberFgImage.transform.SetParent(saberBgImage.transform, false);
+			saberFgImage = CreateImage("IFSaberFGImage", saberBgImage.transform);
 			saberFgImage.rectTransform.localScale = Vector3.one;
 			saberFgImage.rectTransform.localPosition = Vector3.zero;
 			saberFgImage.sprite = _assetLoader.spr_saber_fg;
 			saberFgImage.type = Image.Type.Simple;
 			saberFgImage.color = Color.white;
 			saberFgImage.material = _assetLoader.mat_UINoGlow;
+		}
+
+		private static PauseImage CreateImage(string name, Transform parent) {
+			var image = new GameObject(name) { layer = parent.gameObject.layer }.AddComponent<PauseImage>();
+			image.transform.SetParent(parent, false);
+			image.raycastTarget = false;
+			return image;
 		}
 
 		public void SetNoteData(NoteData noteData) {
@@ -109,6 +117,10 @@ namespace IForgor.UI
 					bloqRootTransform.localRotation = Quaternion.Euler(new Vector3(0f, 0f, 135f));
 					break;
 				case NoteCutDirection.Any:
+#if LEGATO_BEFORE_MULTIPLAYER
+					bloqRootTransform.localRotation = Quaternion.identity;
+					directionImage.sprite = _assetLoader.spr_dot;
+#else
 					bloqRootTransform.localRotation = Quaternion.Euler(new Vector3(0f, 0f, noteData.cutDirectionAngleOffset));
 					if (noteData.gameplayType == NoteData.GameplayType.BurstSliderElement)
 					{
@@ -119,7 +131,7 @@ namespace IForgor.UI
 					{
 						directionImage.sprite = _assetLoader.spr_dot;
 					}
-					
+#endif
 					break;
 			}
 		}

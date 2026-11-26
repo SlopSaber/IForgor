@@ -1,5 +1,9 @@
 ﻿using UnityEngine;
 
+#if LEGATO_BEFORE_MULTIPLAYER
+using IPA.Utilities;
+#endif
+
 namespace IForgor.Recorders
 {
 	internal class SaberRecorder
@@ -12,8 +16,13 @@ namespace IForgor.Recorders
 
 		public SaberRecorder(SaberManager saberManager)
 		{
+#if LEGATO_BEFORE_MULTIPLAYER
+			_saberA = saberManager.GetField<Saber, SaberManager>("_leftSaber");
+			_saberB = saberManager.GetField<Saber, SaberManager>("_rightSaber");
+#else
 			_saberA = saberManager.leftSaber;
 			_saberB = saberManager.rightSaber;
+#endif
 		}
 
 		public void RecordSaberAngles() {
@@ -22,6 +31,10 @@ namespace IForgor.Recorders
 		}
 
 		private static void RecordSaberAngle(Saber saber, out float saberAngle) {
+			if (saber == null) {
+				saberAngle = 0.0f;
+				return;
+			}
 			Vector3 saberVector = saber.saberBladeTopPos - saber.saberBladeBottomPos;
 			saberVector.z = 0;
 			saberVector.Normalize();

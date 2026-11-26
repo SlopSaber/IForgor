@@ -6,6 +6,11 @@ using IPA.Utilities;
 using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
+#if LEGATO_BEFORE_MULTIPLAYER
+using PauseImage = UnityEngine.UI.Image;
+#else
+using PauseImage = HMUI.ImageView;
+#endif
 
 namespace IForgor.UI
 {
@@ -17,6 +22,9 @@ namespace IForgor.UI
 		private readonly DiContainer _container;
 
 		private Transform _pauseCanvasTransform;
+#if LEGATO_BEFORE_MULTIPLAYER
+		private RectTransform _legacyTitle;
+#endif
 		private ColorManager _colorManager;
 		private PauseController _pauseController;
 		private GameObject _uiContainer;
@@ -59,6 +67,18 @@ namespace IForgor.UI
 					DisablePanel("the current PauseController has no PauseMenuManager");
 					return;
 				}
+#if LEGATO_BEFORE_MULTIPLAYER
+				var (title, _) = PauseMenuLayout.LegacyLabels(pauseMenu);
+				var (_, _, resume) = PauseMenuLayout.LegacyButtons(pauseMenu);
+				_legacyTitle = title != null ? title.rectTransform : null;
+				var canvas = PauseMenuLayout.ParentCanvas(title) ?? PauseMenuLayout.ParentCanvas(resume);
+				if (canvas == null || _assetLoader.PauseBackground == null) {
+					DisablePanel("the original pause canvas or overlay sprite is unavailable");
+					return;
+				}
+				_pauseCanvasTransform = canvas.transform;
+				CreateUIElements(_assetLoader.PauseBackground);
+#else
 				_pauseCanvasTransform = PauseMenuLayout.FindCanvas(pauseMenu);
 				if (_pauseCanvasTransform == null) {
 					DisablePanel("the pause menu is missing Wrapper/MenuWrapper/Canvas");
@@ -70,6 +90,7 @@ namespace IForgor.UI
 					return;
 				}
 				CreateUIElements(nativeImage.sprite);
+#endif
 				_pauseController.didPauseEvent += OnPause;
 				_subscribed = true;
 			}
@@ -85,7 +106,7 @@ namespace IForgor.UI
 		}
 
 		private void CreateUIElements(Sprite spr_RoundRect10) {
-			_uiContainer = new GameObject("IFUIContainer", typeof(RectTransform));
+			_uiContainer = new GameObject("IFUIContainer", typeof(RectTransform)) { layer = _pauseCanvasTransform.gameObject.layer };
 			_uiContainer.SetActive(false);
 			RectTransform uiContainer = _uiContainer.GetComponent<RectTransform>();
 			uiContainer.SetParent(_pauseCanvasTransform, false);
@@ -93,17 +114,25 @@ namespace IForgor.UI
 			uiContainer.localPosition = Vector3.zero;
 			uiContainer.sizeDelta = new Vector2(3.0f, 10.0f);
 
-			var backgroundObject = new GameObject("IFUIBackground", typeof(RectTransform));
+			var backgroundObject = new GameObject("IFUIBackground", typeof(RectTransform)) { layer = uiContainer.gameObject.layer };
 			backgroundObject.transform.SetParent(uiContainer.transform, false);
-			ImageView background = backgroundObject.AddComponent<ImageView>();
+			PauseImage background = backgroundObject.AddComponent<PauseImage>();
+			background.raycastTarget = false;
 			background.rectTransform.localScale = new Vector3(1.0f, 1.0f, 1.0f);
+#if LEGATO_BEFORE_MULTIPLAYER
+			background.rectTransform.localPosition = Vector3.zero;
+			background.type = Image.Type.Simple;
+#else
 			background.rectTransform.localPosition = new Vector3(0.0f, 14.0f, 0.0f);
+			background.type = Image.Type.Sliced;
+#endif
 			background.rectTransform.sizeDelta = new Vector2(40.0f, 10.0f);
 			background.sprite = spr_RoundRect10;
-			background.type = Image.Type.Sliced;
 			background.color = new Color(0.125f, 0.125f, 0.125f, 0.75f);
 			background.material = _assetLoader.mat_UINoGlow;
-			background.SetField<ImageView, float>("_skew", 0.18f);
+#if !LEGATO_BEFORE_MULTIPLAYER
+			background.SetField<PauseImage, float>("_skew", 0.18f);
+#endif
 			background.SetAllDirty();
 
 			var groupAObject = new GameObject("IFUIBloq_TypeA");
@@ -116,8 +145,8 @@ namespace IForgor.UI
 			groupA.Initialize();
 			groupB.Initialize();
 
-			groupA.SetNoteColor(_colorManager.ColorForType(ColorType.ColorA));
-			groupB.SetNoteColor(_colorManager.ColorForType(ColorType.ColorB));
+			groupA.SetNoteColor(NoteColor(false));
+			groupB.SetNoteColor(NoteColor(true));
 			groupA.SetSaberColor(_colorManager.ColorForSaberType(SaberType.SaberA));
 			groupB.SetSaberColor(_colorManager.ColorForSaberType(SaberType.SaberB));
 
@@ -133,6 +162,13 @@ namespace IForgor.UI
 			_uiContainer.SetActive(true);
 		}
 
+		private Color NoteColor(bool right) =>
+#if LEGATO_BEFORE_MULTIPLAYER
+			_colorManager.ColorForNoteType(right ? NoteType.NoteB : NoteType.NoteA);
+#else
+			_colorManager.ColorForType(right ? ColorType.ColorB : ColorType.ColorA);
+#endif
+
 		private void OnPause() {
 			if (_disposed || !_subscribed) return;
 			if (_pauseController == null || _colorManager == null || _pauseCanvasTransform == null || _uiContainer == null || groupA == null || groupB == null) {
@@ -140,6 +176,12 @@ namespace IForgor.UI
 				return;
 			}
 			try {
+#if LEGATO_BEFORE_MULTIPLAYER
+				var titleTop = _legacyTitle != null
+					? _pauseCanvasTransform.InverseTransformPoint(_legacyTitle.TransformPoint(0f, _legacyTitle.rect.yMax, 0f)).y
+					: 14f;
+				_uiContainer.transform.localPosition = new Vector3(0f, titleTop + 9f, 0f);
+#endif
 				UpdatePauseUI();
 			}
 			catch (Exception exception) {
@@ -150,7 +192,7 @@ namespace IForgor.UI
 		private void UpdatePauseUI() {
 			if (_noteRecorder.noteAData != null) {
 				if (_groupANullified && _colorManager != null) {
-					groupA.SetNoteColor(_colorManager.ColorForType(ColorType.ColorA));
+					groupA.SetNoteColor(NoteColor(false));
 				}
 				_groupANullified = false;
 				groupA.SetNoteData(_noteRecorder.noteAData);
@@ -162,7 +204,7 @@ namespace IForgor.UI
 			}
 			if (_noteRecorder.noteBData != null) {
 				if (_groupBNullified && _colorManager != null) {
-					groupB.SetNoteColor(_colorManager.ColorForType(ColorType.ColorB));
+					groupB.SetNoteColor(NoteColor(true));
 				}
 				_groupBNullified = false;
 				groupB.SetNoteData(_noteRecorder.noteBData);

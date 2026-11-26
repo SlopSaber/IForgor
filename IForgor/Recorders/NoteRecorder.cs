@@ -2,6 +2,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Zenject;
+#if LEGATO_BEFORE_MULTIPLAYER
+#nullable enable annotations
+using CutNoteController = INoteController;
+#else
+using CutNoteController = NoteController;
+#endif
 
 namespace IForgor.Recorders
 {
@@ -33,28 +39,33 @@ namespace IForgor.Recorders
 			_beatmapObjectManager.noteWasMissedEvent -= OnNoteWasMissed;
 		}
 
-		private void OnNoteWasCut(NoteController noteController, in NoteCutInfo noteCutInfo) {
-			if (noteController.noteData == null || noteController.noteData.colorType == ColorType.None) return;
-			if (!noteCutInfo.saberTypeOK)
-			{
-				ProcessNote(noteController.noteData, null);
-			}
-			else
-			{
-				ProcessNote(noteController.noteData, noteCutInfo);
-			}
+#if LEGATO_BEFORE_MULTIPLAYER
+		private void OnNoteWasCut(CutNoteController noteController, NoteCutInfo noteCutInfo) {
+#else
+		private void OnNoteWasCut(CutNoteController noteController, in NoteCutInfo noteCutInfo) {
+#endif
+			ProcessNote(noteController.noteData, noteCutInfo.saberTypeOK ? noteCutInfo : null);
 		}
-		private void OnNoteWasMissed(NoteController noteController) {
+		private void OnNoteWasMissed(CutNoteController noteController) {
 			ProcessNote(noteController.noteData, null);
 		}
 
 		private void ProcessNote(NoteData noteData, NoteCutInfo? noteCutInfo) {
+			if (noteData == null) return;
+#if LEGATO_BEFORE_MULTIPLAYER
+			if (noteData.noteType == NoteType.NoteA)
+#else
 			if (noteData.colorType == ColorType.ColorA)
+#endif
 			{
 				noteAData = noteData;
 				noteACutInfo = noteCutInfo;
 			}
+#if LEGATO_BEFORE_MULTIPLAYER
+			else if (noteData.noteType == NoteType.NoteB)
+#else
 			else if (noteData.colorType == ColorType.ColorB)
+#endif
 			{
 				noteBData = noteData;
 				noteBCutInfo = noteCutInfo;

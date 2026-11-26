@@ -1,6 +1,5 @@
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using UnityEngine;
 
 namespace IForgor.UI
@@ -15,6 +14,9 @@ namespace IForgor.UI
         public Sprite spr_cut_arrow { get; }
         public Sprite spr_saber_bg { get; }
         public Sprite spr_saber_fg { get; }
+#if LEGATO_BEFORE_MULTIPLAYER
+        public Sprite PauseBackground { get; }
+#endif
 
         public Material mat_UINoGlow { get; }
 
@@ -28,23 +30,23 @@ namespace IForgor.UI
             spr_cut_arrow = LoadSpriteFromResource("IForgor.Resources.cut_arrow.png");
             spr_saber_bg = LoadSpriteFromResource("IForgor.Resources.saber_bg.png");
             spr_saber_fg = LoadSpriteFromResource("IForgor.Resources.saber_fg.png");
+#if LEGATO_BEFORE_MULTIPLAYER
+            PauseBackground = LoadSpriteFromResource("IForgor.Resources.ui.png");
+#endif
 
-            mat_UINoGlow = new Material(Resources.FindObjectsOfTypeAll<Material>().Where(m => m.name == "UINoGlow").First())
-            {
-                name = "UINoGlowEvenMoreCustomThanBSMLLOLnojk"
-            };
+            mat_UINoGlow = Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(material => material.name == "UINoGlow");
         }
 
         private static Sprite LoadSpriteFromResource(string path)
         {
-            Assembly assembly = Assembly.GetCallingAssembly();
+            var assembly = typeof(AssetLoader).Assembly;
             using Stream stream = assembly.GetManifestResourceStream(path);
             if (stream != null)
             {
-                byte[] data = new byte[stream.Length];
-                stream.Read(data, 0, (int)stream.Length);
+                using var data = new MemoryStream();
+                stream.CopyTo(data);
                 Texture2D tex = new Texture2D(2, 2);
-                if (tex.LoadImage(data))
+                if (tex.LoadImage(data.ToArray()))
                 {
                     Sprite sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0, 0), 100);
                     return sprite;
