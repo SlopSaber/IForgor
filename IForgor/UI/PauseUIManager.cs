@@ -1,11 +1,14 @@
 using System;
-using HMUI;
 using Legato.Presentation;
 using IForgor.Recorders;
 using IPA.Utilities;
 using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
+#if LEGATO_EARLY_STANDARD_MAPS
+using SiraUtil.Affinity;
+using SaberType = Saber.SaberType;
+#endif
 #if LEGATO_BEFORE_MULTIPLAYER
 using PauseImage = UnityEngine.UI.Image;
 #else
@@ -15,6 +18,9 @@ using PauseImage = HMUI.ImageView;
 namespace IForgor.UI
 {
 	internal class PauseUIManager : IInitializable, IDisposable
+#if LEGATO_EARLY_STANDARD_MAPS
+		, IAffinity
+#endif
 	{
 		private readonly AssetLoader _assetLoader;
 		private readonly NoteRecorder _noteRecorder;
@@ -26,7 +32,11 @@ namespace IForgor.UI
 		private RectTransform _legacyTitle;
 #endif
 		private ColorManager _colorManager;
+#if LEGATO_EARLY_STANDARD_MAPS
+		private readonly PauseMenuManager _pauseMenu;
+#else
 		private PauseController _pauseController;
+#endif
 		private GameObject _uiContainer;
 		private bool _initializationAttempted;
 		private bool _subscribed;
@@ -40,33 +50,52 @@ namespace IForgor.UI
 		public UIGroup groupB;
 
 		public PauseUIManager(AssetLoader assetLoader, NoteRecorder noteRecorder, SaberRecorder saberRecorder,
+#if LEGATO_EARLY_STANDARD_MAPS
+			DiContainer container, [InjectOptional] ColorManager colorManager = null, [InjectOptional] PauseMenuManager pauseMenu = null)
+#else
 			DiContainer container, [InjectOptional] ColorManager colorManager = null, [InjectOptional] PauseController pauseController = null)
+#endif
 		{
 			_assetLoader = assetLoader;
 			_noteRecorder = noteRecorder;
 			_saberRecorder = saberRecorder;
 			_container = container;
 			_colorManager = colorManager;
+#if LEGATO_EARLY_STANDARD_MAPS
+			_pauseMenu = pauseMenu;
+#else
 			_pauseController = pauseController;
+#endif
 		}
 		
 		public void Initialize() {
 			if (_disposed || _initializationAttempted) return;
 			_initializationAttempted = true;
 			try {
+#if LEGATO_EARLY_STANDARD_MAPS
+				if (_pauseMenu == null || _colorManager == null) {
+					DisablePanel("the native pause menu or color manager is unavailable");
+					return;
+				}
+#else
 				if (_pauseController == null || _colorManager == null) {
 					DisablePanel("PauseController or ColorManager is unavailable");
 					return;
 				}
+#endif
 				if (_assetLoader == null || _noteRecorder == null || _saberRecorder == null || _container == null) {
 					DisablePanel("IForgor panel dependencies are unavailable");
 					return;
 				}
+#if LEGATO_EARLY_STANDARD_MAPS
+				var pauseMenu = _pauseMenu;
+#else
 				var pauseMenu = PauseMenuLayout.GetManager(_pauseController);
 				if (pauseMenu == null) {
 					DisablePanel("the current PauseController has no PauseMenuManager");
 					return;
 				}
+#endif
 #if LEGATO_BEFORE_MULTIPLAYER
 				var (title, _) = PauseMenuLayout.LegacyLabels(pauseMenu);
 				var (_, _, resume) = PauseMenuLayout.LegacyButtons(pauseMenu);
@@ -91,7 +120,9 @@ namespace IForgor.UI
 				}
 				CreateUIElements(nativeImage.sprite);
 #endif
+#if !LEGATO_EARLY_STANDARD_MAPS
 				_pauseController.didPauseEvent += OnPause;
+#endif
 				_subscribed = true;
 			}
 			catch (Exception exception) {
@@ -169,9 +200,23 @@ namespace IForgor.UI
 			_colorManager.ColorForType(right ? ColorType.ColorB : ColorType.ColorA);
 #endif
 
+#if LEGATO_EARLY_STANDARD_MAPS
+		[AffinityPostfix]
+		[AffinityPatch(typeof(PauseMenuManager), nameof(PauseMenuManager.ShowMenu))]
+		private void OnNativePause(PauseMenuManager __instance)
+		{
+			if (__instance == _pauseMenu)
+				OnPause();
+		}
+#endif
+
 		private void OnPause() {
 			if (_disposed || !_subscribed) return;
-			if (_pauseController == null || _colorManager == null || _pauseCanvasTransform == null || _uiContainer == null || groupA == null || groupB == null) {
+			if (
+#if !LEGATO_EARLY_STANDARD_MAPS
+				_pauseController == null ||
+#endif
+				_colorManager == null || _pauseCanvasTransform == null || _uiContainer == null || groupA == null || groupB == null) {
 				DisablePanel("a required pause manager or IForgor panel object was destroyed");
 				return;
 			}
@@ -238,10 +283,12 @@ namespace IForgor.UI
 		private void CleanupPanel() {
 			if (_subscribed) {
 				_subscribed = false;
+#if !LEGATO_EARLY_STANDARD_MAPS
 				try {
 					if (!ReferenceEquals(_pauseController, null)) _pauseController.didPauseEvent -= OnPause;
 				}
 				catch (Exception exception) { WarnOnce("could not detach the panel callback: " + exception.Message); }
+#endif
 			}
 			var uiContainer = _uiContainer;
 			_uiContainer = null;

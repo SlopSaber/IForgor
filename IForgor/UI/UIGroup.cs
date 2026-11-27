@@ -1,5 +1,4 @@
-﻿using HMUI;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
 #if LEGATO_BEFORE_MULTIPLAYER

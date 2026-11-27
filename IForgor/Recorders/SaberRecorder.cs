@@ -14,6 +14,13 @@ namespace IForgor.Recorders
 		public float saberAAngle = 0.0f;
 		public float saberBAngle = 0.0f;
 
+#if LEGATO_EARLY_STANDARD_MAPS
+		public SaberRecorder(PlayerController player)
+		{
+			_saberA = player.leftSaber;
+			_saberB = player.rightSaber;
+		}
+#else
 		public SaberRecorder(SaberManager saberManager)
 		{
 #if LEGATO_BEFORE_MULTIPLAYER
@@ -24,6 +31,7 @@ namespace IForgor.Recorders
 			_saberB = saberManager.rightSaber;
 #endif
 		}
+#endif
 
 		public void RecordSaberAngles() {
 			RecordSaberAngle(_saberA, out saberAAngle);
